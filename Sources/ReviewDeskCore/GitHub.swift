@@ -406,11 +406,12 @@ public struct GitHub: Sendable {
         return pr
     }
 
-    /// One cheap batched query per poll for every followed PR.
+    /// Batched queries for every followed PR. GitHub spends about 0.2 s per PR on this fragment and cuts a query
+    /// off at 10 s with an empty error body (`gh`: "unexpected end of JSON input"); 50 per query took 7–10 s.
     public func pullRequests(ids: [String]) async throws -> [PullRequest] {
         var result: [PullRequest] = []
-        for start in stride(from: 0, to: ids.count, by: 50) {
-            let chunk = Array(ids[start..<min(start + 50, ids.count)])
+        for start in stride(from: 0, to: ids.count, by: 10) {
+            let chunk = Array(ids[start..<min(start + 10, ids.count)])
             let query = "query($ids: [ID!]!) { nodes(ids: $ids) { ...PR } }" + Self.prFragment
             // A deleted PR or one this account can't see must not hide all the others.
             let data = try await graphql(query, ["ids": chunk], tolerating: ["NOT_FOUND"])

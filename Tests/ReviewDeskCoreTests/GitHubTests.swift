@@ -60,10 +60,11 @@ import Testing
     #expect(runner.calls.first?.query.contains("updatedAt closedAt") == true)
 }
 
-@Test func batchesPollingInChunksOfFifty() async throws {
+/// 50 PRs per query hit GitHub's 10 s GraphQL timeout.
+@Test func batchesPollingInChunksOfTen() async throws {
     let runner = FakeRunner { _ in data(#"{"nodes":[]}"#) }
-    _ = try await GitHub(runner: runner).pullRequests(ids: (0..<120).map { "PR_\($0)" })
-    #expect(runner.calls.map { ($0.variables["ids"] as? [String])?.count } == [50, 50, 20])
+    _ = try await GitHub(runner: runner).pullRequests(ids: (0..<25).map { "PR_\($0)" })
+    #expect(runner.calls.map { ($0.variables["ids"] as? [String])?.count } == [10, 10, 5])
 }
 
 @Test func inboxMergesSearchesWithoutDuplicates() async throws {
