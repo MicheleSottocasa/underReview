@@ -298,7 +298,7 @@ public enum AIContext {
     Grade each finding's `severity` on this scale, never higher than the evidence supports: `critical` is data loss,
     a security hole or a crash on a main path; `high` is a bug users will hit, or a repository rule the change breaks;
     `medium` is a real problem in an edge case, or changed behaviour with no test; `low` is optional polish.
-    Set `previous` to null unless a Previous review section below asks for it.
+    Set `previous` to null unless a Previous review section asks for it.
     """
 
     /// How sure a finding must be, shared by ReviewDesk's prompts that look for problems themselves.
