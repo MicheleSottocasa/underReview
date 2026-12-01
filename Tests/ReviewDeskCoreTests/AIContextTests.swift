@@ -44,40 +44,49 @@ private func finding(_ path: String?, _ line: Int?) -> Finding {
 
 @Test func schemaIsValidJSON() throws {
     let schema = try JSONSerialization.jsonObject(with: Data(AIContext.schema.utf8)) as? [String: Any]
-    #expect(schema?["required"] as? [String] == ["summary", "score", "findings", "keyAreas", "risks"])
+    #expect(schema?["required"] as? [String] == ["summary", "findings", "keyAreas", "risks"])
     let findingFields = (((schema?["properties"] as? [String: Any])?["findings"] as? [String: Any])?["items"] as? [String: Any])?["required"] as? [String]
     #expect(findingFields?.contains("suggestion") == true && findingFields?.contains("startLine") == true)
     let areaFields = (((schema?["properties"] as? [String: Any])?["keyAreas"] as? [String: Any])?["items"] as? [String: Any])?["required"] as? [String]
     #expect(areaFields?.contains("side") == true) // strict mode needs every property listed
 }
 
-@Test func scoreIsRoundedToOneDecimalAndOutOfRangeDropped() throws {
-    func decoded(_ score: String?) throws -> Double? {
-        let field = score.map { #","score":\#($0)"# } ?? ""
-        return try JSONDecoder().decode(ReviewResult.self, from: Data(#"{"summary":"s","findings":[]\#(field)}"#.utf8)).score
+@Test func scoreComesFromTheFindings() {
+    func score(_ severities: String...) -> Double {
+        ReviewResult.score(severities.map { Finding(severity: $0, title: "t", rationale: "", path: nil, line: nil, comment: "") })
     }
-    #expect(try decoded("7.46") == 7.5)
-    #expect(try decoded("10") == 10)
-    #expect(try decoded("1.0") == 1)
-    #expect(try decoded(#""8.2""#) == 8.2) // quoted by a local model
-    #expect(try decoded("0.4") == nil)
-    #expect(try decoded("85") == nil) // another scale, not a 10
-    #expect(try decoded("null") == nil)
-    #expect(try decoded(#""great""#) == nil)
-    #expect(try decoded(nil) == nil) // saved before scores existed
-    #expect(ReviewResult(summary: "", findings: [], score: 11).score == nil)
+    #expect(score() == 10)
+    #expect(score("low", "low") == 9.5)
+    #expect(score("medium") == 9.3) // 9.25, rounded to tenths
+    #expect(score("medium", "medium", "medium", "medium") == 7)
+    #expect(score("high") == 6.9) // capped: a high finding is a problem to fix first
+    #expect(score("high", "high", "high") == 5.5)
+    #expect(score("critical") == 3.9)
+    #expect(score("critical", "critical", "critical", "critical") == 1) // never below 1
+    #expect(score("unknown") == score("low"))
+    // Fixing the high finding of a 6.9 review raises it, whatever else stays.
+    #expect(score("medium", "low") > score("high", "medium", "low"))
 }
 
-@Test func scoreSurvivesStorage() throws {
-    let result = ReviewResult(summary: "s", findings: [], score: 6.8)
-    let stored = try JSONDecoder().decode(ReviewResult.self, from: JSONEncoder().encode(result))
-    #expect(stored.score == 6.8)
+@Test func aModelsOwnScoreIsIgnored() throws {
+    let result = try JSONDecoder().decode(ReviewResult.self, from: Data(#"{"summary":"s","findings":[],"score":2.1}"#.utf8))
+    #expect(result.score == 10)
 }
 
-@Test func everyReviewPromptDefinesTheScore() {
+@Test func dismissedFindingsDontLowerTheRunsScore() {
+    let high = Finding(severity: "high", title: "t", rationale: "", path: nil, line: nil, comment: "")
+    var run = AIRun(prID: "PR_1", engine: .claudeCode, headRefOid: "h", result: ReviewResult(summary: "", findings: [high]))
+    #expect(run.score == 6.9)
+    run.handled = [0]
+    #expect(run.score == 6.9) // a draft still counts
+    run.dismissed = [0]
+    #expect(run.score == 10)
+}
+
+@Test func noPromptAsksTheModelForAScore() {
     let context = ReviewContext(title: "T", body: "", files: [], budget: 1000)
-    #expect(AIContext.prompt(context, instructions: "custom").contains("In `score`"))
-    #expect(AIContext.structurePrompt(report: "r", context: context, instructions: "custom").contains("In `score`"))
+    #expect(!AIContext.prompt(context).contains("`score`"))
+    #expect(!AIContext.structurePrompt(report: "r", context: context).contains("`score`"))
 }
 
 @Test func explainPromptMarksTheCommentAndIncludesTheDiff() {

@@ -307,7 +307,7 @@ struct RunView: View {
             }
             .font(.callout)
             HStack(alignment: .top, spacing: 12) {
-                if let score = run.result.score { ScoreBadge(score: score) }
+                ScoreBadge(score: run.score)
                 MarkdownText(run.result.summary)
             }
             if !run.result.keyAreas.isEmpty {

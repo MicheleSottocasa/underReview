@@ -52,7 +52,7 @@ struct RiskView: View {
         let codeReview = model.reviewCommand(for: engine) == .codeReview
         let busy = model.isAIBusy(pr)
         HStack(alignment: .firstTextBaseline) {
-            if let score = run?.result.score { ScoreBadge(score: score) }
+            if let run { ScoreBadge(score: run.score) }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Review risk, not lines").font(.title3.bold())
                 Group {
@@ -212,7 +212,7 @@ struct ScoreBadge: View {
         .padding(.horizontal, 8)
         .padding(.vertical, 2)
         .background(color.opacity(0.15), in: RoundedRectangle(cornerRadius: 6))
-        .help("How safe the AI judges this pull request to merge as it stands: 10 is ready, 7 to 9.9 needs minor changes, 4 to 6.9 has problems to fix first, below 4 has critical ones")
+        .help("How safe this pull request is to merge as it stands, from the findings you didn't dismiss: each critical takes off 3, high 1.5, medium 0.75, low 0.25. Any high finding keeps it at 6.9 or below, any critical at 3.9 or below.")
     }
 
     static func color(_ score: Double) -> Color {

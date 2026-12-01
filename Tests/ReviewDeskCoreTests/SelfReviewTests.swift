@@ -35,13 +35,13 @@ private func finding(_ title: String, _ severity: String, path: String? = "a.py"
     #expect(merged.risks.map(\.level) == ["high", "none"])
 }
 
-@Test func selfReviewKeepsTheLowestScore() {
-    let (correctness, tests, security) = (SelfReview.focuses[0], SelfReview.focuses[1], SelfReview.focuses[2])
-    let merged = SelfReview.merge([(correctness, ReviewResult(summary: "", findings: [], score: 8.5)),
-                                   (tests, ReviewResult(summary: "", findings: [])),
-                                   (security, ReviewResult(summary: "", findings: [], score: 3.2))])
-    #expect(merged.score == 3.2)
-    #expect(SelfReview.merge([(tests, ReviewResult(summary: "", findings: []))]).score == nil)
+@Test func selfReviewScoresTheMergedFindings() {
+    let (correctness, security) = (SelfReview.focuses[0], SelfReview.focuses[2])
+    let high = Finding(severity: "high", title: "Token leak", rationale: "", path: "a.swift", line: 3, comment: "")
+    let low = Finding(severity: "low", title: "Naming", rationale: "", path: "b.swift", line: 9, comment: "")
+    let merged = SelfReview.merge([(correctness, ReviewResult(summary: "", findings: [low])),
+                                   (security, ReviewResult(summary: "", findings: [high]))])
+    #expect(merged.score == ReviewResult.score([low, high]))
 }
 
 @Test func selfReviewRunsAreNotCalibrationSamples() {
