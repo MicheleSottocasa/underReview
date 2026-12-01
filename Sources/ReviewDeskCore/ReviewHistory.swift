@@ -86,3 +86,24 @@ public struct ReviewHistory: Sendable {
         return flat.count > limit ? flat.prefix(limit) + "…" : flat
     }
 }
+
+/// How a review compares with the one it was told about, for its card: "7.3 → 8.1 · 3 fixed · 1 new".
+public struct ScoreChange: Equatable, Sendable {
+    public var before: Double
+    public var after: Double
+    /// Previous findings, not dismissed, that the review no longer reports.
+    public var fixed: Int
+    /// Findings that don't repeat a previous one.
+    public var new: Int
+
+    public init(_ run: AIRun, previous: AIRun) {
+        let carried = Set(run.result.findings.compactMap(\.previous))
+        fixed = previous.result.findings.indices.filter { previous.dismissed?.contains($0) != true && !carried.contains($0 + 1) }.count
+        new = run.result.findings.filter { $0.previous == nil }.count
+        (before, after) = (previous.score, run.score)
+    }
+
+    public var label: String {
+        String(format: "%.1f → %.1f", before, after) + " · \(fixed) fixed · \(new) new"
+    }
+}
