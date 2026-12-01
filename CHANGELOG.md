@@ -5,6 +5,13 @@ Add a `## <version>` section here before tagging a release: the release workflow
 
 ## Unreleased
 
+## 0.10.1
+
+- **Review scores you can trust:** the score is now computed from the findings you haven't dismissed, no longer asked of the model: each critical takes off 3, high 1.5, medium 0.75, low 0.25, and any high finding caps it at 6.9, any critical at 3.9. The same findings always give the same score, so fixing them raises it. Self Review scores its merged findings instead of keeping the lowest agent's score. Past reviews are rescored the same way.
+- **Re-reviews build on the last one:** a new review gets the previous review's findings (and which ones you sent or dismissed), the review threads and the files changed since. It reports again what's still there, skips what you dismissed or a resolved thread settled, and in files it already read reports only new high or critical problems, so fixing comments no longer surfaces a fresh batch of issues. The run card shows the change, e.g. *7.3 → 8.1 · 3 fixed · 1 new*.
+- **Fewer guesses in findings:** review prompts report only problems the model can point to in the code, and every prompt, custom ones too, grades severity on the same fixed scale.
+- **Polling on large inboxes:** pull requests are fetched ten at a time, so polling many of them no longer hits GitHub's timeout.
+
 ## 0.10.0
 
 - **Model and effort for every provider:** Codex takes a model and a reasoning effort (minimal to high), Ollama a pulled model (or any name under *Other…*) and, for models that can think, a thinking level. Pick them in the AI tab or Settings › AI; *Default* passes nothing, so the CLI's own default applies. Run cards show what a run used, and *Re-run* reuses it.
