@@ -178,6 +178,11 @@ public struct AIRun: Codable, Hashable, Identifiable, Sendable {
         (self.prID, self.engine, self.headRefOid, self.result) = (prID, engine, headRefOid, result)
     }
 
+    /// The score of the findings the reviewer didn't dismiss: a false positive they waved away doesn't count.
+    public var score: Double {
+        ReviewResult.score(result.findings.enumerated().filter { dismissed?.contains($0.offset) != true }.map(\.element))
+    }
+
     /// The author pushed since this run: its findings, key areas and line numbers may no longer match the code.
     /// An unknown head (GitHub returned none) isn't a push.
     public func isOutdated(for pr: PullRequest) -> Bool { !pr.headRefOid.isEmpty && headRefOid != pr.headRefOid }
