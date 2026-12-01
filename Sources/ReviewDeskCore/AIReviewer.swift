@@ -173,6 +173,8 @@ public struct AIRun: Codable, Hashable, Identifiable, Sendable {
     /// The dismissed ones among `handled`, which a fix plan leaves out; nil in runs saved before dismissals were told
     /// apart from drafts, whose handled findings all count as still to address.
     public var dismissed: Set<Int>?
+    /// The run this one was told about (`ReviewHistory`), whose findings its `Finding.previous` numbers point at.
+    public var previousRun: UUID?
 
     public init(prID: String, engine: AIEngine, headRefOid: String, result: ReviewResult) {
         (self.prID, self.engine, self.headRefOid, self.result) = (prID, engine, headRefOid, result)

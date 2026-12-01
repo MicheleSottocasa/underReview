@@ -139,7 +139,17 @@ extension AppModel {
                                       rules: await repoRules(pr, changed: changed), ruleEntryPoints: projectRuleFiles(for: pr))
         if projectContext { context.extra = await extraContext(for: pr) }
         context.conversation = AIContext.conversationText(details[pr.id]?.comments ?? [])
+        context.history = await reviewHistory(for: pr)
         return context
+    }
+
+    /// The PR's latest review, its review threads and the files changed since, for the next review to build on.
+    /// A failed compare (the old commit is gone after a force-push) still sends the review, with the files unknown.
+    func reviewHistory(for pr: PullRequest) async -> ReviewHistory? {
+        guard let last = runs(for: pr.id).first else { return nil }
+        let changed: [String]? = last.headRefOid == pr.headRefOid ? []
+            : (try? await github.changedPaths(repo: pr.repo, from: last.headRefOid, to: pr.headRefOid)).map { $0.sorted() }
+        return ReviewHistory(run: last, threads: details[pr.id]?.threads ?? [], changedFiles: changed)
     }
 
     /// The project this PR is filed in, with its extra AI context, when it has some.
@@ -355,9 +365,15 @@ extension AppModel {
             if !unused.isEmpty {
                 logStep("Not used by /code-review (Codex, Ollama and Ask use them): " + unused.joined(separator: ", "), pr: key)
             }
-            let context = AIContext.build(pr: pr, body: details[pr.id]?.body ?? "", files: changed, contents: [:],
+            var context = AIContext.build(pr: pr, body: details[pr.id]?.body ?? "", files: changed, contents: [:],
                                           budget: UserDefaults.standard.object(forKey: "aiBudget") as? Int ?? 150_000, rules: rules,
                                           ruleEntryPoints: entryPoints)
+            // /code-review's own agent can't be told about it; the pass that turns its report into findings is.
+            context.history = await reviewHistory(for: pr)
+            if let history = context.history {
+                logStep("Building on the review of \(history.run.headRefOid.prefix(7)) (\(history.run.result.findings.count) findings) "
+                        + "and \(history.threads.count) review threads", pr: key)
+            }
             let meter = UsageMeter()
             // The PR's files at its head, in a folder of its own per run, so reviews run side by side: downloaded from
             // GitHub, or a worktree of the linked clone, which stays on its branch.
@@ -389,6 +405,7 @@ extension AppModel {
             }
             var run = AIRun(prID: pr.id, engine: engine, headRefOid: pr.headRefOid, result: result)
             run.options = options
+            run.previousRun = context.history?.run.id
             run.usage = meter.usage
             run.estimatedTokens = context.tokens
             run.command = ReviewCommand.codeReview.label(saved: reviewTemplates)
@@ -436,6 +453,7 @@ extension AppModel {
             }
             var run = AIRun(prID: pr.id, engine: engine, headRefOid: pr.headRefOid, result: result)
             run.options = options
+            run.previousRun = context.history?.run.id
             run.usage = meter.usage
             run.estimatedTokens = AIContext.estimateTokens(prompt)
             run.command = label

@@ -65,6 +65,7 @@ public enum SelfReview {
     }
 
     static func isDuplicate(_ a: Finding, _ b: Finding) -> Bool {
+        if let previous = a.previous, previous == b.previous { return true } // two agents carried the same one over
         guard a.path == b.path else { return false }
         switch (a.line, b.line) {
         case (nil, nil): break

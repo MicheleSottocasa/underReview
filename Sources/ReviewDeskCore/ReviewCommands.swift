@@ -125,7 +125,7 @@ public struct ReviewTemplate: Codable, Hashable, Identifiable, Sendable {
     /// The prompt sent: the filled template, then the result format, which a template can't change, so the answer
     /// still parses into findings, key areas and risk answers.
     public func prompt(_ context: ReviewContext) -> String {
-        filled(context) + "\n\n" + AIContext.resultFormat
+        filled(context) + (context.history?.section() ?? "") + "\n\n" + AIContext.resultFormat
     }
 
     private static func value(_ name: String, _ context: ReviewContext) -> String? {

@@ -69,6 +69,7 @@ extension AppModel {
             var review = AIRun(prID: pr.id, engine: engine, headRefOid: pr.headRefOid,
                                result: SelfReview.merge(done, missing: focuses.filter { focus in !done.contains { $0.focus == focus } }))
             review.options = options
+            review.previousRun = context.history?.run.id
             // ReviewDesk's prompt, whatever the review command: not a `/code-review` to calibrate estimates with.
             review.command = ReviewCommand.generic.label(saved: reviewTemplates)
             review.agents = done.map(\.focus.title)
