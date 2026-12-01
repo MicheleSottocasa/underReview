@@ -245,3 +245,16 @@ private func finding(_ path: String?, _ line: Int?) -> Finding {
     let old = try JSONDecoder().decode(Finding.self, from: Data(#"{"severity":"low","title":"t","rationale":"r","path":"a","line":1,"comment":"c"}"#.utf8))
     #expect(old.suggestion == nil && old.startLine == nil)
 }
+
+@Test func everyReviewPromptGradesSeveritiesAlike() {
+    let context = ReviewContext(title: "T", body: "", files: [], budget: 1000)
+    // Fixed, so a custom prompt still grades on the scale the score is computed from.
+    #expect(AIContext.prompt(context, instructions: "custom").contains("`critical` is data loss"))
+    #expect(AIContext.structurePrompt(report: "r", context: context, instructions: "custom").contains("`critical` is data loss"))
+    #expect(AIContext.resultFormat.contains("`critical` is data loss"))
+    // The prompts that look for problems themselves set the bar; the structuring pass only reports what it's given.
+    for prompt in [AIContext.prompt(context), AIContext.codexReviewPrompt(context), AIContext.resultFormat] {
+        #expect(prompt.contains("When unsure, leave it out."))
+    }
+    #expect(!AIContext.structurePrompt(report: "r", context: context).contains("When unsure, leave it out."))
+}

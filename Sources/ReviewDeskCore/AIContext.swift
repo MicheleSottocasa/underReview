@@ -285,10 +285,26 @@ public enum AIContext {
     be. `answer` gives the evidence in one to three sentences, naming the files or functions involved.
     """
 
+    /// What each severity means. Part of the fixed format, like the schema, so every prompt (custom ones too) grades
+    /// alike: the score is computed from these severities.
+    static let severityInstructions = """
+    Grade each finding's `severity` on this scale, never higher than the evidence supports: `critical` is data loss,
+    a security hole or a crash on a main path; `high` is a bug users will hit, or a repository rule the change breaks;
+    `medium` is a real problem in an edge case, or changed behaviour with no test; `low` is optional polish.
+    """
+
+    /// How sure a finding must be, shared by ReviewDesk's prompts that look for problems themselves.
+    static let reportingBar = """
+    Report only problems you are confident are real and can point to in the code: say what goes wrong and when. Leave
+    out guesses ("this might…" with no path that triggers it), style, naming and readability remarks unless a
+    repository rule asks for them, and anything the PR doesn't change or make worse. When unsure, leave it out.
+    """
+
     /// Editable in Settings. The JSON schema is always appended, so a custom prompt can't break parsing.
     public static let defaultReviewInstructions = """
     You are reviewing a GitHub pull request. Use only the material below; do not run tools or commands.
-    Report real problems (bugs, security, data loss, concurrency, missing error handling, unclear code) as findings.
+    Report real problems (bugs, security, data loss, concurrency, missing error handling) as findings.
+    \(reportingBar)
     For inline findings set `path` and `line` to a line number on the NEW side of the diff that appears in a hunk.
     Use null path/line for general remarks. `comment` is the text to post on GitHub, in Markdown.
     \(suggestionInstructions)
@@ -324,6 +340,7 @@ public enum AIContext {
                                        source: String = "/code-review") -> String {
         var text = """
         \(instructions)
+        \(severityInstructions)
         Reply only with JSON matching this schema:
         \(schema)
 
@@ -351,6 +368,7 @@ public enum AIContext {
     public static func prompt(_ context: ReviewContext, instructions: String = defaultReviewInstructions) -> String {
         """
         \(instructions)
+        \(severityInstructions)
         Reply only with JSON matching this schema:
         \(schema)
 
@@ -392,9 +410,10 @@ public enum AIContext {
     public static let resultFormat = """
     Use only the material above; do not run tools or commands. Reply only with JSON matching this schema:
     \(schema)
-    Report real problems as findings. For inline findings set `path` and `line` to a line number on the NEW side of
-    the diff that appears in a hunk; use null path/line for general remarks. `comment` is the text to post on GitHub,
-    in Markdown.
+    Report real problems as findings. \(reportingBar)
+    \(severityInstructions)
+    For inline findings set `path` and `line` to a line number on the NEW side of the diff that appears in a hunk; use
+    null path/line for general remarks. `comment` is the text to post on GitHub, in Markdown.
     \(suggestionInstructions)
     \(keyAreasInstructions)
     """
@@ -407,6 +426,7 @@ public enum AIContext {
         full changed files are all here, so review from them and don't look for a repository or run git. Check the
         change against the repository rules, if included, quoting the rule for each violation. Never post anything to
         GitHub (no comments, reviews or reactions) and never modify files.
+        \(reportingBar)
 
 
         """ + material(context)
