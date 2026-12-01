@@ -77,3 +77,14 @@ private func history(changed: [String]? = ["a.swift"]) -> ReviewHistory {
     #expect(merged.findings == [a])
     #expect(!SelfReview.isDuplicate(finding("low", "x"), finding("low", "totally different words")))
 }
+
+@Test func scoreChangeCountsFixedAndNewFindings() {
+    var previous = AIRun(prID: "PR_1", engine: .claudeCode, headRefOid: "a",
+                         result: ReviewResult(summary: "", findings: [finding("high", "Leak"), finding("medium", "Race"), finding("low", "Nit")]))
+    previous.dismissed = [2] // a dismissed one isn't "fixed" when it's gone
+    let run = AIRun(prID: "PR_1", engine: .claudeCode, headRefOid: "b",
+                    result: ReviewResult(summary: "", findings: [finding("medium", "Race", previous: 2), finding("low", "Typo")]))
+    let change = ScoreChange(run, previous: previous)
+    #expect((change.fixed, change.new) == (1, 1))
+    #expect(change.label == "6.9 → 9.0 · 1 fixed · 1 new")
+}

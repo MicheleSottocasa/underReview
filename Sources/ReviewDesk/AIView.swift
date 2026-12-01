@@ -307,7 +307,14 @@ struct RunView: View {
             }
             .font(.callout)
             HStack(alignment: .top, spacing: 12) {
-                ScoreBadge(score: run.score)
+                VStack(spacing: 4) {
+                    ScoreBadge(score: run.score)
+                    if let previous = model.aiRuns.first(where: { $0.id == run.previousRun }) {
+                        Text(ScoreChange(run, previous: previous).label).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                            .help("Compared with the review of \(previous.headRefOid.prefix(7)), which this one was given: fixed counts its findings "
+                                  + "(not dismissed) this review no longer reports, new counts findings it didn't have.")
+                    }
+                }
                 MarkdownText(run.result.summary)
             }
             if !run.result.keyAreas.isEmpty {
