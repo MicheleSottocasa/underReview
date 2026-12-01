@@ -11,11 +11,13 @@ public struct Finding: Codable, Hashable, Sendable {
     public var startLine: Int?
     /// Replacement code for lines `startLine...line` on the new side ("" deletes them); nil when there's no fix to propose.
     public var suggestion: String?
+    /// The number (from 1) of the previous review's finding this one repeats (`ReviewHistory`); nil for a new one.
+    public var previous: Int?
 
     public init(severity: String, title: String, rationale: String, path: String?, line: Int?, comment: String,
-                startLine: Int? = nil, suggestion: String? = nil) {
+                startLine: Int? = nil, suggestion: String? = nil, previous: Int? = nil) {
         (self.severity, self.title, self.rationale, self.path, self.line, self.comment) = (severity, title, rationale, path, line, comment)
-        (self.startLine, self.suggestion) = (startLine, suggestion)
+        (self.startLine, self.suggestion, self.previous) = (startLine, suggestion, previous)
     }
 
     public var anchor: Anchor? {
@@ -149,12 +151,16 @@ public struct ReviewContext: Sendable {
     /// The pull request's conversation, for saved review prompts that ask for it (`{conversation}`).
     // ponytail: left out of `tokens`, since only those prompts send it; the run's estimate counts the real prompt.
     public var conversation = ""
+    /// The previous review and the threads since, when there is one: every review prompt carries it.
+    public var history: ReviewHistory?
 
     public init(title: String, body: String, files: [ContextFile], budget: Int, rules: [ContextFile] = [], extra: [ContextFile] = []) {
         (self.title, self.body, self.files, self.budget, self.rules, self.extra) = (title, body, files, budget, rules, extra)
     }
 
-    public var tokens: Int { (files + rules + extra).filter(\.included).reduce(AIContext.estimateTokens(title + body)) { $0 + $1.tokens } }
+    public var tokens: Int {
+        (files + rules + extra).filter(\.included).reduce(AIContext.estimateTokens(title + body + (history?.section() ?? ""))) { $0 + $1.tokens }
+    }
 
     /// Keeps files in order while they fit the budget; the rest are left out and named in the prompt.
     /// Rules always stay: they're short, and reviewing against them is the point.
@@ -232,7 +238,7 @@ public enum AIContext {
           "risk":{"type":"string","enum":["data","access","scale","failure","explain","other"]},
           "side":{"type":"string","enum":["new","old"]}}}},
       "findings":{"type":"array","items":{"type":"object","additionalProperties":false,
-        "required":["severity","title","rationale","path","line","comment","startLine","suggestion"],"properties":{
+        "required":["severity","title","rationale","path","line","comment","startLine","suggestion","previous"],"properties":{
           "severity":{"type":"string","enum":["critical","high","medium","low"]},
           "title":{"type":"string"},
           "rationale":{"type":"string"},
@@ -240,7 +246,8 @@ public enum AIContext {
           "line":{"type":["integer","null"]},
           "comment":{"type":"string"},
           "startLine":{"type":["integer","null"]},
-          "suggestion":{"type":["string","null"]}}}}}}
+          "suggestion":{"type":["string","null"]},
+          "previous":{"type":["integer","null"]}}}}}}
     """
 
     // ponytail: chars/4 token estimate; the CLIs expose no tokenizer. Swap in a real count if budgets bite.
@@ -291,6 +298,7 @@ public enum AIContext {
     Grade each finding's `severity` on this scale, never higher than the evidence supports: `critical` is data loss,
     a security hole or a crash on a main path; `high` is a bug users will hit, or a repository rule the change breaks;
     `medium` is a real problem in an edge case, or changed behaviour with no test; `low` is optional polish.
+    Set `previous` to null unless a Previous review section below asks for it.
     """
 
     /// How sure a finding must be, shared by ReviewDesk's prompts that look for problems themselves.
@@ -353,6 +361,7 @@ public enum AIContext {
         \(report)
 
         """
+        text += context.history?.section(report: true) ?? ""
         // /code-review's helper agent never sees our instructions, so the rules are checked here, against the diff.
         text += RepoRules.section(context.rules)
         for file in context.files where file.included {
@@ -387,6 +396,7 @@ public enum AIContext {
         """
         text += RepoRules.section(context.rules)
         text += ProjectContext.section(context.extra)
+        text += context.history?.section() ?? ""
         for file in context.files where file.included {
             text += "\n## Diff: \(file.path)\n```diff\n\(file.patch ?? "")\n```\n"
             if let content = file.content {
